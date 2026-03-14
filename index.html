@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Clock</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow:wght@300;400&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  width: 100%; height: 100%;
+  background: #080808;
+  overflow: hidden;
+  touch-action: none;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background: radial-gradient(ellipse at center, transparent 50%, rgba(0,0,0,0.7) 100%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* ── ROTATE OVERLAY (portrait on mobile) ── */
+#rotateOverlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: #080808;
+  z-index: 9999;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+}
+#rotateOverlay svg {
+  width: 56px; height: 56px;
+  stroke: #444; fill: none;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  animation: rotateHint 2s ease-in-out infinite;
+}
+@keyframes rotateHint {
+  0%,100% { transform: rotate(0deg);   opacity: 0.5; }
+  50%      { transform: rotate(-90deg); opacity: 1;   }
+}
+#rotateOverlay p {
+  font-family: 'Barlow', sans-serif;
+  font-weight: 300;
+  font-size: 13px;
+  letter-spacing: 0.4em;
+  color: #333;
+  text-transform: uppercase;
+}
+
+/* show overlay on portrait phones */
+@media screen and (max-width: 768px) and (orientation: portrait) {
+  #rotateOverlay { display: flex; }
+}
+
+/* ── MAIN WRAPPER ── */
+.clock-wrapper {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(16px, 3.5vh, 52px);
+}
+
+.date-line {
+  font-family: 'Barlow', sans-serif;
+  font-weight: 300;
+  font-size: clamp(10px, 1.3vw, 15px);
+  letter-spacing: 0.55em;
+  color: #333;
+  text-transform: uppercase;
+}
+
+/* ── CLOCK ROW ── */
+.clock-row {
+  display: flex;
+  align-items: center;
+  gap: clamp(12px, 2.5vw, 40px);
+}
+
+.sep {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(10px, 2.5vw, 28px);
+  padding-bottom: 4px;
+}
+.sep-dot {
+  width:  clamp(6px, 1vw, 11px);
+  height: clamp(6px, 1vw, 11px);
+  border-radius: 50%;
+  background: #e8e8e8;
+  box-shadow: 0 0 12px rgba(255,255,255,0.3);
+  animation: blink 1s step-end infinite;
+}
+@keyframes blink {
+  0%,100% { opacity: 1;   }
+  50%      { opacity: 0.1; }
+}
+
+.pair { display: flex; gap: clamp(5px, 0.8vw, 14px); }
+
+/* ── FLIP CARD ── */
+.flip-card {
+  --w:  clamp(70px, 13vw, 200px);
+  --h:  clamp(100px, 19vw, 290px);
+  --fs: clamp(62px, 11.5vw, 200px);
+  --r:  clamp(6px, 1vw, 14px);
+  width:  var(--w);
+  height: var(--h);
+  position: relative;
+  perspective: 600px;
+}
+
+/* phone landscape – bigger cards */
+@media screen and (max-height: 500px) and (orientation: landscape) {
+  .flip-card {
+    --w:  clamp(80px, 18vh, 160px);
+    --h:  clamp(115px, 26vh, 230px);
+    --fs: clamp(70px, 16vh, 160px);
+  }
+  .clock-wrapper { gap: clamp(12px, 2vh, 28px); }
+  .date-line     { font-size: clamp(9px, 1.6vh, 13px); letter-spacing: 0.4em; }
+  .sep           { gap: clamp(8px, 2vh, 20px); }
+  .sep-dot       { width: clamp(5px, 1.2vh, 9px); height: clamp(5px, 1.2vh, 9px); }
+}
+
+/* shadow */
+.flip-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--r);
+  box-shadow:
+    0 2px 0 #2e2e2e,
+    0 18px 50px rgba(0,0,0,0.85),
+    0 4px 8px rgba(0,0,0,0.6),
+    inset 0 0 0 1px rgba(255,255,255,0.04);
+  z-index: 30;
+  pointer-events: none;
+}
+
+/* halves */
+.static-top, .static-bot, .anim-top, .anim-bot {
+  position: absolute;
+  left: 0; right: 0;
+  height: 50%;
+  overflow: hidden;
+}
+
+.static-top {
+  top: 0;
+  background: #1c1c1c;
+  border-radius: var(--r) var(--r) 0 0;
+  border-bottom: 1.5px solid #000;
+  z-index: 1;
+}
+.static-top::after {
+  content: '';
+  position: absolute; inset: 0;
+  background: linear-gradient(180deg, rgba(255,255,255,0.04) 0%, transparent 70%);
+  pointer-events: none;
+}
+.static-bot {
+  bottom: 0;
+  background: #171717;
+  border-radius: 0 0 var(--r) var(--r);
+  border-top: 1.5px solid #2a2a2a;
+  z-index: 1;
+}
+
+/* digit containers — full card height so digit is centered, half clips it */
+.static-top .digit {
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: var(--h);
+  display: flex; align-items: center; justify-content: center;
+}
+.static-bot .digit {
+  position: absolute;
+  bottom: 0; left: 0; right: 0;
+  height: var(--h);
+  display: flex; align-items: center; justify-content: center;
+}
+.digit span {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: var(--fs);
+  color: #ebebeb;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  text-shadow: 0 4px 20px rgba(0,0,0,0.9);
+}
+
+.hinge {
+  position: absolute;
+  top: 50%; left: 0; right: 0;
+  height: 1.5px;
+  background: #000;
+  transform: translateY(-50%);
+  z-index: 20;
+  box-shadow: 0 1px 0 #252525;
+}
+
+/* animated halves */
+.anim-top {
+  top: 0;
+  transform-origin: bottom center;
+  z-index: 10;
+  background: #1c1c1c;
+  border-radius: var(--r) var(--r) 0 0;
+  display: none;
+}
+.anim-top .digit {
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: var(--h);
+  display: flex; align-items: center; justify-content: center;
+}
+.anim-bot {
+  bottom: 0;
+  transform-origin: top center;
+  z-index: 9;
+  background: #171717;
+  border-radius: 0 0 var(--r) var(--r);
+  display: none;
+}
+.anim-bot .digit {
+  position: absolute;
+  bottom: 0; left: 0; right: 0;
+  height: var(--h);
+  display: flex; align-items: center; justify-content: center;
+  transform: scaleY(-1);
+}
+
+@keyframes topFall {
+  from { transform: rotateX(0deg);   }
+  to   { transform: rotateX(-90deg); }
+}
+@keyframes botRise {
+  from { transform: rotateX(90deg);  }
+  to   { transform: rotateX(0deg);   }
+}
+.flip-card.flipping .anim-top {
+  display: block;
+  animation: topFall 0.22s cubic-bezier(0.4,0,1,1) forwards;
+}
+.flip-card.flipping .anim-bot {
+  display: block;
+  animation: botRise 0.22s cubic-bezier(0,0,0.6,1) 0.22s forwards;
+}
+
+/* AM/PM */
+.ampm-badge {
+  font-family: 'Barlow', sans-serif;
+  font-weight: 300;
+  font-size: clamp(9px, 1.1vw, 14px);
+  letter-spacing: 0.45em;
+  color: #444;
+  text-transform: uppercase;
+  align-self: flex-end;
+  padding-bottom: clamp(8px, 1.5vw, 18px);
+}
+
+/* ── CONTROLS ── */
+.controls {
+  display: flex;
+  align-items: center;
+  gap: clamp(8px, 1.2vw, 18px);
+}
+.btn {
+  font-family: 'Barlow', sans-serif;
+  font-weight: 400;
+  font-size: clamp(9px, 1vw, 13px);
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: #383838;
+  background: transparent;
+  border: 1px solid #222;
+  border-radius: 3px;
+  padding: clamp(6px, 0.9vw, 10px) clamp(14px, 2vw, 28px);
+  cursor: pointer;
+  transition: color 0.18s, border-color 0.18s;
+  -webkit-tap-highlight-color: transparent;
+}
+.btn:hover  { color: #aaa; border-color: #555; }
+.btn.active { color: #e8e8e8; border-color: #e8e8e8; }
+
+.btn-fs {
+  padding: clamp(6px,0.9vw,10px) clamp(10px,1.4vw,16px);
+  display: flex; align-items: center; justify-content: center;
+}
+.btn-fs svg {
+  width:  clamp(12px, 1.4vw, 17px);
+  height: clamp(12px, 1.4vw, 17px);
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+</style>
+</head>
+<body>
+
+<!-- Rotate prompt for portrait phones -->
+<div id="rotateOverlay">
+  <svg viewBox="0 0 24 24">
+    <rect x="5" y="2" width="14" height="20" rx="2"/>
+    <path d="M12 18h.01"/>
+  </svg>
+  <p>Rotate to landscape</p>
+</div>
+
+<div class="clock-wrapper">
+  <div class="date-line" id="dateLine"></div>
+
+  <div class="clock-row">
+    <div class="pair">
+      <div class="flip-card" id="h1"></div>
+      <div class="flip-card" id="h2"></div>
+    </div>
+    <div class="sep">
+      <div class="sep-dot"></div>
+      <div class="sep-dot"></div>
+    </div>
+    <div class="pair">
+      <div class="flip-card" id="m1"></div>
+      <div class="flip-card" id="m2"></div>
+    </div>
+    <div class="ampm-badge" id="ampmBadge"></div>
+  </div>
+
+  <div class="controls">
+    <button class="btn active" id="btn12" onclick="setMode(12)">12H</button>
+    <button class="btn"        id="btn24" onclick="setMode(24)">24H</button>
+    <button class="btn btn-fs" id="btnFs" onclick="toggleFS()">
+      <!-- expand icon (default) -->
+      <svg id="fsIco" viewBox="0 0 24 24">
+        <path d="M8 3H5a2 2 0 0 0-2 2v3"/>
+        <path d="M21 8V5a2 2 0 0 0-2-2h-3"/>
+        <path d="M3 16v3a2 2 0 0 0 2 2h3"/>
+        <path d="M16 21h3a2 2 0 0 0 2-2v-3"/>
+      </svg>
+    </button>
+  </div>
+</div>
+
+<script>
+let mode = 12;
+let prev = { h1:'_', h2:'_', m1:'_', m2:'_' };
+
+const DAYS   = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+
+/* ── card builders ── */
+function digitHTML(d) {
+  return `<div class="digit"><span>${d}</span></div>`;
+}
+function buildCard(id, d) {
+  document.getElementById(id).innerHTML = `
+    <div class="static-top">${digitHTML(d)}</div>
+    <div class="static-bot">${digitHTML(d)}</div>
+    <div class="hinge"></div>
+    <div class="anim-top">${digitHTML(d)}</div>
+    <div class="anim-bot">${digitHTML(d)}</div>
+  `;
+}
+function animCard(id, next, old) {
+  const el = document.getElementById(id);
+  el.querySelector('.anim-top .digit span').textContent = old;
+  el.querySelector('.anim-bot .digit span').textContent = next;
+  el.querySelector('.static-bot .digit span').textContent = next;
+  el.classList.remove('flipping');
+  void el.offsetWidth;
+  el.classList.add('flipping');
+  setTimeout(() => {
+    el.classList.remove('flipping');
+    el.querySelector('.static-top .digit span').textContent = next;
+    el.querySelector('.anim-top').style.display = 'none';
+    el.querySelector('.anim-bot').style.display = 'none';
+  }, 480);
+}
+
+/* ── tick ── */
+function tick(force) {
+  const now = new Date();
+  let h = now.getHours();
+  const m = now.getMinutes();
+  let ap = '';
+  if (mode === 12) { ap = h >= 12 ? 'PM' : 'AM'; h = h % 12 || 12; }
+  const pad = n => String(n).padStart(2,'0');
+  const cur = { h1: pad(h)[0], h2: pad(h)[1], m1: pad(m)[0], m2: pad(m)[1] };
+  for (const [id, d] of Object.entries(cur)) {
+    if (prev[id] === '_' || force) buildCard(id, d);
+    else if (d !== prev[id])       animCard(id, d, prev[id]);
+  }
+  prev = { ...cur };
+  document.getElementById('ampmBadge').textContent = ap;
+  document.getElementById('dateLine').textContent  =
+    `${DAYS[now.getDay()]}  ·  ${now.getDate()} ${MONTHS[now.getMonth()]} ${now.getFullYear()}`;
+}
+
+function setMode(m) {
+  mode = m;
+  document.getElementById('btn12').classList.toggle('active', m === 12);
+  document.getElementById('btn24').classList.toggle('active', m === 24);
+  prev = { h1:'_', h2:'_', m1:'_', m2:'_' };
+  tick(true);
+}
+
+/* ── fullscreen ── */
+const ICON_EXPAND = `
+  <path d="M8 3H5a2 2 0 0 0-2 2v3"/>
+  <path d="M21 8V5a2 2 0 0 0-2-2h-3"/>
+  <path d="M3 16v3a2 2 0 0 0 2 2h3"/>
+  <path d="M16 21h3a2 2 0 0 0 2-2v-3"/>
+`;
+const ICON_COMPRESS = `
+  <path d="M8 3v3a2 2 0 0 1-2 2H3"/>
+  <path d="M21 8h-3a2 2 0 0 1-2-2V3"/>
+  <path d="M3 16h3a2 2 0 0 1 2 2v3"/>
+  <path d="M16 21v-3a2 2 0 0 1 2-2h3"/>
+`;
+
+function updateFsIcon() {
+  const isFS = !!(document.fullscreenElement || document.webkitFullscreenElement);
+  document.getElementById('fsIco').innerHTML = isFS ? ICON_COMPRESS : ICON_EXPAND;
+}
+
+function toggleFS() {
+  const isFS = !!(document.fullscreenElement || document.webkitFullscreenElement);
+  if (!isFS) {
+    const req = document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen;
+    if (req) req.call(document.documentElement);
+  } else {
+    const exit = document.exitFullscreen || document.webkitExitFullscreen;
+    if (exit) exit.call(document);
+  }
+}
+
+document.addEventListener('fullscreenchange',       updateFsIcon);
+document.addEventListener('webkitfullscreenchange', updateFsIcon);
+
+/* ── auto landscape on mobile ── */
+function tryLandscape() {
+  if (screen.orientation && screen.orientation.lock) {
+    screen.orientation.lock('landscape').catch(() => {});
+  }
+}
+/* attempt on first user interaction (required by browsers) */
+document.addEventListener('click', tryLandscape, { once: true });
+document.addEventListener('touchstart', tryLandscape, { once: true });
+
+/* ── init ── */
+tick(true);
+setInterval(tick, 1000);
+</script>
+</body>
+</html>
